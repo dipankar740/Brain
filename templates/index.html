@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Royal Capital Chat</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f8f9fa;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+        .chat-container {
+            width: 100%;
+            max-width: 900px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            height: 80vh;
+        }
+        .chat-box {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+        }
+        .message {
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            max-width: 75%;
+        }
+        .user-message {
+            background: #007bff;
+            color: white;
+            align-self: flex-end;
+        }
+        .bot-message {
+            background: #e9ecef;
+            color: #333;
+            align-self: flex-start;
+        }
+        .input-area {
+            display: flex;
+            gap: 10px;
+            padding-top: 10px;
+        }
+        input, textarea {
+            flex-grow: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        button {
+            padding: 12px;
+            background: #ffffff;
+            color: rgb(255, 255, 255);
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            animation: fadein 1s infinite alternate;
+        }
+        @keyframes fadein {
+            from { opacity: 0.5; }
+            to { opacity: 1; }
+        }
+    </style>
+    
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-box" id="chatBox"></div>
+        <div class="input-area">
+            <input type="hidden" id="api_key" placeholder="API Key" style="width: 0%;">
+            <textarea id="prompt" placeholder="Type your message...0.2"></textarea>
+            <button id="sendButton" style="font-size: 44px;">➡️</button>
+        </div>
+    </div>
+
+    <script>
+        function scrollToBottom() {
+            const chatBox = document.getElementById('chatBox');
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        document.getElementById('sendButton').addEventListener('click', async function() {
+            const apiKey = ''; 
+            const prompt = document.getElementById('prompt').value.trim();
+
+            if (!prompt) {
+                alert("Prompt are required!");
+                return;
+            }
+
+            const chatBox = document.getElementById('chatBox');
+
+            // Display user message
+            const userMessage = document.createElement('div');
+            userMessage.classList.add('message', 'user-message');
+            userMessage.textContent = prompt;
+            chatBox.appendChild(userMessage);
+            scrollToBottom();
+
+            
+
+            // Display loading indicator
+            const botMessage = document.createElement('div');
+            botMessage.classList.add('message', 'bot-message');
+            botMessage.innerHTML = '<span class="loading">Searching Result...</span>';
+            chatBox.appendChild(botMessage);
+            scrollToBottom();
+
+            try {
+                const response = await fetch("/generate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: new URLSearchParams({ prompt, api_key: apiKey })
+                });
+
+                const data = await response.json();
+                botMessage.innerHTML = '';
+
+                if (data.error) {
+                    botMessage.textContent = `Error: ${data.error}`;
+                } else {
+                    const text = marked.parse(data.message); 
+                    let index = 0;
+                    function typeWriter() {
+                        if (index < text.length) {
+                            botMessage.innerHTML = text.substring(0, index + 1);
+                            index++;
+                            scrollToBottom();
+                            setTimeout(typeWriter, 30);
+
+                            if(text.length>2)
+                                document.getElementById('prompt').value = '';
+                        }
+		     
+                    }
+                    typeWriter();
+                                                
+                    if(text.length<2)
+                            botMessage.innerHTML = 'Please, Send the prompt again. :)';
+		    
+                }
+            } catch (error) {
+                botMessage.textContent = `Request failed: ${error.message}`;
+            }
+        });
+    </script>
+</body>
+</html>
